@@ -2,7 +2,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-zA-Z0-9_.-]{3,30}$/;
 const MAX_BCRYPT_BYTES = 72;
 const ALLOWED_MOVIE_FIELDS = new Set([
-  "title", "year", "genre", "description", "image",
+  "title", "year", "genre", "description",
   "runtime", "rating", "tagline", "synopsis", "cast", "color"
 ]);
 // Campos que los formularios HTML mandan solos y que el servidor ignora.
@@ -33,7 +33,7 @@ function validateRegister(req, res, next) {
   if (!USERNAME_REGEX.test(username)) {
     details.push("username debe tener entre 3 y 30 caracteres y solo puede contener letras, numeros, punto, guion o guion bajo.");
   }
-  if (!EMAIL_REGEX.test(email) || email.length > 254) {
+  if (email.length > 254 || !EMAIL_REGEX.test(email)) {
     details.push("email debe ser una direccion de correo valida.");
   }
   // NIST SP 800-63B-4 pide al menos 15 caracteres cuando la contrasena es el unico factor.
@@ -126,24 +126,6 @@ function validateMovie({ partial = false } = {}) {
       } else movie.description = body.description.trim();
     }
 
-    if (has("image")) {
-      if (typeof body.image !== "string" || body.image.length > 1000) {
-        details.push("image debe ser una URL de texto y no superar 1000 caracteres.");
-      } else if (body.image.trim()) {
-        try {
-          const imageUrl = new URL(body.image.trim());
-          if (!["http:", "https:"].includes(imageUrl.protocol) || imageUrl.username || imageUrl.password) {
-            throw new Error("URL no permitida");
-          }
-          movie.image = imageUrl.toString();
-        } catch {
-          details.push("image debe ser una URL valida http o https, sin credenciales.");
-        }
-      } else {
-        movie.image = "";
-      }
-    }
-
     if (has("color")) {
       if (typeof body.color !== "string" || !COLOR_REGEX.test(body.color)) {
         details.push("color debe ser un color hexadecimal como #ff2e88.");
@@ -215,7 +197,7 @@ function validateUser({ partial = false, profile = false } = {}) {
     }
     if (has("email")) {
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      if (!EMAIL_REGEX.test(email) || email.length > 254) details.push("email debe ser una direccion de correo valida.");
+      if (email.length > 254 || !EMAIL_REGEX.test(email)) details.push("email debe ser una direccion de correo valida.");
       else user.email = email;
     }
     // En edicion, una contrasena vacia significa "no cambiarla".

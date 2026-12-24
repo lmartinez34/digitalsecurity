@@ -14,15 +14,9 @@ export function paintPoster(element, movie) {
   const fallback = `linear-gradient(135deg, ${accent}, #100b17 75%)`;
   element.style.setProperty("--accent", accent);
   element.style.backgroundImage = fallback;
-  if (!movie.image) return;
-
-  try {
-    const url = movie.image.startsWith("/uploads/") ? new URL(movie.image, API_ORIGIN) : new URL(movie.image);
-    if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) {
-      element.style.backgroundImage = `url(${JSON.stringify(url.href)}), ${fallback}`;
-    }
-  } catch {
-    // El fondo de respaldo se mantiene si la URL no es válida.
+  // Solo imágenes propias: las del catálogo inicial y las subidas a la API.
+  if (/^\/(images|uploads)\/[\w-]+\.(jpg|png|webp)$/.test(movie.image)) {
+    element.style.backgroundImage = `url("${API_ORIGIN}${movie.image}"), ${fallback}`;
   }
 }
 

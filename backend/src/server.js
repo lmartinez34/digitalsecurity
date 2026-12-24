@@ -1,7 +1,7 @@
 const path = require("node:path");
+require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 const { connect, closeConnection, getDb } = require("./db.js");
 const { seedUsers, seedMovies } = require("./seed.js");
-require("dotenv").config({ path: path.resolve(__dirname, "../../.env") });
 
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
@@ -23,9 +23,18 @@ function validateConfiguration() {
   if (!process.env.MONGODB_URI || !process.env.DB_NAME) {
     throw new Error("Configura MONGODB_URI y DB_NAME antes de iniciar.");
   }
+  for (const name of ["SEED_BUYER_PASSWORD", "SEED_SELLER_PASSWORD", "SEED_ADMIN_PASSWORD"]) {
+    const value = process.env[name] || "";
+    if (value.length < 15 || /reemplaza|cambia|change[-_ ]?me/i.test(value)) {
+      throw new Error(`Configura ${name} con una contrasena propia de al menos 15 caracteres.`);
+    }
+  }
 }
 
 app.disable("x-powered-by");
+// nginx es el unico que habla con la API; asi los limites se aplican por visitante
+// y no a todos juntos con la IP del proxy.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS) || 0);
 app.use(express.json({ limit: "64kb", strict: true }));
 app.use(express.urlencoded({ extended: false, limit: "64kb", parameterLimit: 20 }));
 
@@ -53,7 +62,11 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Demasiadas solicitudes. Intenta nuevamente mas tarde." }
 });
-app.use("/api", apiLimiter);
+app.use("/api", apiLimiter, (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  next();
+});
 
 app.get("/health", (req, res) => res.status(200).json({ status: "ok" }));
 app.use("/api/auth", authRoutes);
@@ -61,12 +74,8 @@ app.use("/api/movies", movieRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/favorites", favoriteRoutes);
 
-// Imagenes subidas por los vendedores. Helmet pone CORP same-origin; las imagenes
-// deben poder cargarse desde el frontend (otro puerto), por eso se relaja solo aqui.
-app.use("/uploads", (req, res, next) => {
-  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-  next();
-}, express.static(UPLOAD_DIR, { index: false, dotfiles: "deny", fallthrough: false }));
+// Imagenes subidas por los vendedores (nginx las sirve desde el mismo origen).
+app.use("/uploads", express.static(UPLOAD_DIR, { index: false, dotfiles: "deny", fallthrough: false }));
 
 app.use((req, res) => res.status(404).json({ error: "Ruta no encontrada." }));
 app.use(errorHandler);

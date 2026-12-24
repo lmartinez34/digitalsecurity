@@ -40,8 +40,8 @@ try {
       }
 
       try {
-        const { user } = await api("/auth/me", { method: "PUT", auth: true, body });
-        Session.set({ token: Session.get().token, user });
+        const { user, token } = await api("/auth/me", { method: "PUT", auth: true, body });
+        Session.set({ token: token || Session.get().token, user });
         fillProfile(user);
         showMessage(message, "Perfil actualizado.");
       } catch (error) {

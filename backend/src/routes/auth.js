@@ -129,6 +129,7 @@ router.put("/me", requireAuth, validateUser({ partial: true, profile: true }), a
       // Impide que dos cambios simultáneos reutilicen la misma contraseña anterior.
       filter.passwordHash = user.passwordHash;
       changes.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      changes.passwordChangedAt = new Date();
     }
 
     changes.updatedAt = new Date();
@@ -137,7 +138,10 @@ router.put("/me", requireAuth, validateUser({ partial: true, profile: true }), a
       projection: { username: 1, email: 1, role: 1 }
     });
     if (!updated) return res.status(409).json({ error: "La cuenta cambió. Vuelve a cargar el perfil." });
-    return res.json({ ok: true, user: publicUser(updated) });
+    const response = { ok: true, user: publicUser(updated) };
+    // El token anterior deja de servir, asi que esta sesion recibe uno nuevo.
+    if (password) response.token = createToken(updated);
+    return res.json(response);
   } catch (error) {
     return next(error);
   }

@@ -613,3 +613,6 @@ footer > span {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* El año debe leerse sobre su etiqueta de color. */
+.card-art .year-stamp { color: #111; }

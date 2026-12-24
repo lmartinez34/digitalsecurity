@@ -592,3 +592,8 @@ footer > span {
     text-align: center;
   }
 }
+
+/* Colores de la carátula: en clases porque la CSP no permite estilos en línea. */
+.swatch-ff2e88 { --c: #ff2e88; }
+.swatch-2ee6ff { --c: #2ee6ff; }
+.swatch-ffd23f { --c: #ffd23f; }

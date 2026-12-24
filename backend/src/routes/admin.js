@@ -85,7 +85,10 @@ router.put("/users/:id", validateUser({ partial: true }), async (req, res, next)
       }
     }
 
-    if (password) changes.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    if (password) {
+      changes.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      changes.passwordChangedAt = new Date();
+    }
     changes.updatedAt = new Date();
 
     const updated = await users().findOneAndUpdate({ _id }, { $set: changes }, {

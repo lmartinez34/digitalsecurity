@@ -1,10 +1,8 @@
-const database = _getEnv("APP_DB");
-const username = _getEnv("APP_USER");
-const password = _getEnv("APP_PASSWORD");
+const { APP_DB: database, APP_USER: username, APP_PASSWORD: password } = process.env;
 if (!database || !username || !password) throw new Error("Configura las credenciales de la aplicación en .env.");
 
-const appDb = db.getSiblingDB(database);
-appDb.createUser({
+// Usuario con permisos solo sobre la base del proyecto.
+db.getSiblingDB(database).createUser({
   user: username,
   pwd: password,
   roles: [{ role: "readWrite", db: database }]

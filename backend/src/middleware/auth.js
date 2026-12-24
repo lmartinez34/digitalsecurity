@@ -33,10 +33,15 @@ function requireAuth(req, res, next) {
 
     getDb().collection("users").findOne(
       { _id: new ObjectId(payload.sub) },
-      { projection: { username: 1, email: 1, role: 1 } }
+      { projection: { username: 1, email: 1, role: 1, passwordChangedAt: 1 } }
     ).then((user) => {
       if (!user || !VALID_ROLES.has(user.role)) {
         return res.status(401).json({ error: "La cuenta asociada al token no existe o no es valida." });
+      }
+
+      // Cambiar la contrasena cierra las sesiones abiertas antes del cambio.
+      if (user.passwordChangedAt && payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+        return res.status(401).json({ error: "Token invalido o vencido. Inicia sesion nuevamente." });
       }
 
       req.user = {

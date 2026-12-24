@@ -3,7 +3,7 @@ const { ObjectId } = require("mongodb");
 const { getDb } = require("../db.js");
 const { requireAuth, allowRoles } = require("../middleware/auth.js");
 const { validateMovie } = require("../middleware/validate.js");
-const { upload, removeUploadedFile } = require("../middleware/upload.js");
+const { upload, saveUploadedFile, removeUploadedFile } = require("../middleware/upload.js");
 const { isValidId, publicMovie, escapeRegex } = require("../utils/serialize.js");
 
 const router = express.Router();
@@ -49,6 +49,7 @@ router.get("/:id", async (req, res, next) => {
 
 // ---------- SELLER y ADMIN: publicar ----------
 router.post("/", requireAuth, allowRoles("seller", "admin"), upload, validateMovie(), async (req, res, next) => {
+  let image = null;
   try {
     const now = new Date();
     const doc = {
@@ -57,19 +58,19 @@ router.post("/", requireAuth, allowRoles("seller", "admin"), upload, validateMov
       createdAt: now,
       updatedAt: now
     };
-    if (req.file) doc.image = "/uploads/" + req.file.filename;
+    if (req.file) doc.image = image = await saveUploadedFile(req.file);
 
     const result = await movies().insertOne(doc);
     return res.status(201).json({ ok: true, movie: publicMovie({ _id: result.insertedId, ...doc }) });
   } catch (error) {
-    if (req.file) removeUploadedFile("/uploads/" + req.file.filename);
+    removeUploadedFile(image);
     return next(error);
   }
 });
 
 // ---------- SELLER (solo las suyas) y ADMIN (todas): editar ----------
 router.put("/:id", requireAuth, allowRoles("seller", "admin"), upload, validateMovie({ partial: true }), async (req, res, next) => {
-  const newImage = req.file ? "/uploads/" + req.file.filename : null;
+  let newImage = null;
   try {
     if (!isValidId(req.params.id)) return notFound(res);
     const _id = new ObjectId(req.params.id);
@@ -81,11 +82,14 @@ router.put("/:id", requireAuth, allowRoles("seller", "admin"), upload, validateM
     }
 
     const changes = { ...req.validatedMovie, updatedAt: new Date() };
-    if (newImage) changes.image = newImage;
+    if (req.file) changes.image = newImage = await saveUploadedFile(req.file);
 
     const ownerFilter = req.user.role === "admin" ? { _id } : { _id, sellerId: new ObjectId(req.user.id) };
     const result = await movies().findOneAndUpdate(ownerFilter, { $set: changes }, { returnDocument: "after" });
-    if (!result) return res.status(403).json({ error: "Solo puedes modificar tus propias peliculas." });
+    if (!result) {
+      removeUploadedFile(newImage);
+      return res.status(403).json({ error: "Solo puedes modificar tus propias peliculas." });
+    }
 
     if (newImage && current.image && current.image !== newImage) removeUploadedFile(current.image);
     return res.json({ ok: true, movie: publicMovie(result) });

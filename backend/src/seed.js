@@ -122,7 +122,7 @@ async function seedMovies(db){
         const now = new Date();
         await movies.updateOne({ title: movie.title, year: movie.year }, {
             $set: { seedKey },
-            $setOnInsert: { ...movie, sellerId: seller._id, createdAt: now, updatedAt: now }
+            $setOnInsert: { ...movie, image: `/images/${image}`, sellerId: seller._id, createdAt: now, updatedAt: now }
         }, { upsert: true });
     }
 
